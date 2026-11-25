@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GraphicsControlState",
+  "description": "vMix GT-style live overlay layer visibility, lower thirds, stingers, and animation trigger state.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scoreboardVisible",
+    "tickerVisible",
+    "gameHudVisible",
+    "draftOverlayVisible",
+    "lowerThird",
+    "stinger",
+    "revision",
+    "lastUpdatedBy",
+    "updatedAt"
+  ],
+  "properties": {
+    "scoreboardVisible": { "type": "boolean", "default": true },
+    "tickerVisible": { "type": "boolean", "default": true },
+    "gameHudVisible": { "type": "boolean", "default": true },
+    "draftOverlayVisible": { "type": "boolean", "default": false },
+    "lowerThird": {
+      "type": "object",
+      "required": ["visible", "template", "headline", "subline", "accentColor", "autoHideSeconds"],
+      "properties": {
+        "visible": { "type": "boolean", "default": false },
+        "template": {
+          "type": "string",
+          "enum": ["caster-duo", "player-spotlight", "match-update", "interview", "custom"],
+          "default": "match-update"
+        },
+        "headline": { "type": "string", "default": "WELCOME TO IGLOO CENTRAL HUB" },
+        "subline": { "type": "string", "default": "LIVE REMOTE PRODUCTION • ZERO-LATENCY P2P" },
+        "accentColor": { "type": "string", "default": "#00E5FF" },
+        "autoHideSeconds": { "type": "number", "minimum": 0, "default": 0 }
+      }
+    },
+    "stinger": {
+      "type": "object",
+      "required": ["triggerId", "style", "label"],
+      "properties": {
+        "triggerId": { "type": "string", "default": "init" },
+        "style": { "type": "string", "enum": ["replay", "map-transition", "tech-pause"], "default": "replay" },
+        "label": { "type": "string", "default": "INSTANT REPLAY" }
+      }
+    },
+    "revision": { "type": "integer", "default": 1 },
+    "lastUpdatedBy": {
+      "type": "string",
+      "enum": ["system", "dashboard", "vmix-bridge", "api"],
+      "default": "system"
+    },
+    "updatedAt": { "type": "integer", "default": 0 }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ActiveGameProfileState",
+  "description": "Polymorphic game-specific broadcast state for Valorant, CODM, MLBB, Wild Rift, and future profiles.",
+  "type": "object",
+  "required": ["profileId", "profileName", "data", "revision", "lastUpdatedBy", "updatedAt"],
+  "properties": {
+    "profileId": {
+      "type": "string",
+      "enum": ["valorant", "codm", "mlbb", "wildrift"],
+      "default": "valorant"
+    },
+    "profileName": {
+      "type": "string",
+      "default": "VALORANT / VALORANT Mobile"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "default": {}
+    },
+    "revision": { "type": "integer", "default": 1 },
+    "lastUpdatedBy": {
+      "type": "string",
+      "enum": ["system", "dashboard", "vmix-bridge", "api"],
+      "default": "system"
+    },
+    "updatedAt": { "type": "integer", "default": 0 }
+  }
+}

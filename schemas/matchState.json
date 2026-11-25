@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CoreMatchState",
+  "description": "Core broadcast match metadata, team rosters, scores, and active game profile identifier.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "matchId",
+    "eventTitle",
+    "stageName",
+    "bestOf",
+    "currentGameNumber",
+    "activeGameProfile",
+    "teamA",
+    "teamB",
+    "casters",
+    "revision",
+    "lastUpdatedBy",
+    "updatedAt"
+  ],
+  "properties": {
+    "matchId": { "type": "string", "default": "match-001" },
+    "eventTitle": { "type": "string", "default": "IGLOO Invitational Championship" },
+    "stageName": { "type": "string", "default": "Grand Finals" },
+    "bestOf": { "type": "integer", "enum": [1, 3, 5, 7], "default": 5 },
+    "currentGameNumber": { "type": "integer", "minimum": 1, "default": 1 },
+    "activeGameProfile": {
+      "type": "string",
+      "enum": ["valorant", "codm", "mlbb", "wildrift"],
+      "default": "valorant"
+    },
+    "teamA": {
+      "type": "object",
+      "required": ["id", "name", "tag", "logoUrl", "score", "primaryColor", "secondaryColor", "players"],
+      "properties": {
+        "id": { "type": "string", "default": "team-a" },
+        "name": { "type": "string", "default": "ARCTIC WOLVES" },
+        "tag": { "type": "string", "default": "ARC" },
+        "logoUrl": { "type": "string", "default": "" },
+        "score": { "type": "integer", "minimum": 0, "default": 0 },
+        "primaryColor": { "type": "string", "default": "#00E5FF" },
+        "secondaryColor": { "type": "string", "default": "#0A192F" },
+        "players": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["id", "ign", "role"],
+            "properties": {
+              "id": { "type": "string" },
+              "ign": { "type": "string" },
+              "realName": { "type": "string" },
+              "role": { "type": "string" },
+              "avatarUrl": { "type": "string" },
+              "observerSlot": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "teamB": {
+      "type": "object",
+      "required": ["id", "name", "tag", "logoUrl", "score", "primaryColor", "secondaryColor", "players"],
+      "properties": {
+        "id": { "type": "string", "default": "team-b" },
+        "name": { "type": "string", "default": "SOLAR FLARE" },
+        "tag": { "type": "string", "default": "SLR" },
+        "logoUrl": { "type": "string", "default": "" },
+        "score": { "type": "integer", "minimum": 0, "default": 0 },
+        "primaryColor": { "type": "string", "default": "#FF3D71" },
+        "secondaryColor": { "type": "string", "default": "#2B0918" },
+        "players": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["id", "ign", "role"],
+            "properties": {
+              "id": { "type": "string" },
+              "ign": { "type": "string" },
+              "realName": { "type": "string" },
+              "role": { "type": "string" },
+              "avatarUrl": { "type": "string" },
+              "observerSlot": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "casters": {
+      "type": "array",
+      "default": [
+        { "name": "Caster One", "handle": "@caster1", "title": "Play-by-Play" },
+        { "name": "Caster Two", "handle": "@caster2", "title": "Analyst" }
+      ],
+      "items": {
+        "type": "object",
+        "required": ["name", "handle", "title"],
+        "properties": {
+          "name": { "type": "string" },
+          "handle": { "type": "string" },
+          "title": { "type": "string" }
+        }
+      }
+    },
+    "revision": { "type": "integer", "default": 1 },
+    "lastUpdatedBy": {
+      "type": "string",
+      "enum": ["system", "dashboard", "vmix-bridge", "api"],
+      "default": "system"
+    },
+    "updatedAt": { "type": "integer", "default": 0 }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "description": "Declarative two-way field mapping between NodeCG Replicants and local vMix GT Title inputs.",
+  "pollIntervalMs": 250,
+  "echoCooldownMs": 600,
+  "mappings": [
+    {
+      "replicantPath": "matchState.eventTitle",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "EventTitle.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.stageName",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "StageName.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.teamA.name",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamAName.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.teamA.tag",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamATag.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.teamA.score",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamAScore.Text",
+      "valueType": "number"
+    },
+    {
+      "replicantPath": "matchState.teamB.name",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamBName.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.teamB.tag",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamBTag.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "matchState.teamB.score",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "TeamBScore.Text",
+      "valueType": "number"
+    },
+    {
+      "replicantPath": "controlState.scoreboardVisible",
+      "vmixInput": "IGLOO_Scoreboard.gtzip",
+      "vmixField": "Visible",
+      "valueType": "boolean",
+      "overlayChannel": 1
+    },
+    {
+      "replicantPath": "controlState.lowerThird.headline",
+      "vmixInput": "IGLOO_LowerThird.gtzip",
+      "vmixField": "Headline.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "controlState.lowerThird.subline",
+      "vmixInput": "IGLOO_LowerThird.gtzip",
+      "vmixField": "Subline.Text",
+      "valueType": "string"
+    },
+    {
+      "replicantPath": "controlState.lowerThird.visible",
+      "vmixInput": "IGLOO_LowerThird.gtzip",
+      "vmixField": "Visible",
+      "valueType": "boolean",
+      "overlayChannel": 2
+    }
+  ]
+}

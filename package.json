@@ -1,0 +1,68 @@
+{
+  "name": "igloo-central-hub",
+  "version": "0.1.0",
+  "description": "Hybrid Low-Latency Remote Esports Production, Observer & Broadcast Graphics System (NodeCG Bundle + WebRTC Signaling + vMix GT Bridge)",
+  "main": "dist/extension/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:client",
+    "build:client": "node scripts/bundle-browser.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test dist/test/*.test.js",
+    "vmix-bridge": "node dist/vmix-bridge/index.js",
+    "standalone-dev": "node dist/standalone/dev-server.js"
+  },
+  "nodecg": {
+    "compatibleRange": "^2.0.0",
+    "mount": [
+      {
+        "directory": "dist/client",
+        "endpoint": "client"
+      }
+    ],
+    "dashboardPanels": [
+      {
+        "name": "operator-hub",
+        "title": "IGLOO Operator Hub (P2P Grid + OBS + Graphics)",
+        "width": 8,
+        "file": "operator-hub.html",
+        "fullbleed": true
+      },
+      {
+        "name": "observer-sender",
+        "title": "Observer Capture & Dual-Track WebRTC Sender",
+        "width": 6,
+        "file": "observer-sender.html",
+        "fullbleed": false
+      }
+    ],
+    "graphics": [
+      {
+        "file": "obs-receiver.html",
+        "width": 1920,
+        "height": 1080,
+        "singleInstance": false
+      },
+      {
+        "file": "master-overlay.html",
+        "width": 1920,
+        "height": 1080,
+        "singleInstance": false
+      }
+    ]
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0",
+    "obs-websocket-js": "^5.0.6",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}
