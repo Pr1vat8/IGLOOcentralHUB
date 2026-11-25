@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGLOO Operator Hub — P2P Crew Grid + OBS-WebSocket + vMix GT Graphics</title>
+  <style>
+    :root {
+      --bg-root: #050811;
+      --bg-panel: #0d1424;
+      --bg-card: #152036;
+      --border: #223254;
+      --cyan: #00e5ff;
+      --pink: #ff3d71;
+      --emerald: #00e676;
+      --amber: #ffab00;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-root);
+      color: var(--text-main);
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hub-badge {
+      background: linear-gradient(135deg, var(--cyan), #0077ff);
+      color: #020617;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.08em;
+    }
+    .topbar h1 {
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .topbar-pills {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .dot.ok { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 1320px) {
+      .workspace-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 860px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* P2P Mesh Grid */
+    .mesh-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .mesh-cell {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #02050c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mesh-cell video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .mesh-cell-header {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .cell-tag {
+      background: rgba(5, 8, 17, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-family: "JetBrains Mono", monospace;
+      color: #f8fafc;
+    }
+    .mesh-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px;
+    }
+
+    /* Form Controls & Buttons */
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input, select {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus { border-color: var(--cyan); }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      transition: all 0.14s ease;
+    }
+    button:hover { border-color: var(--cyan); }
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan), #0088ff);
+      color: #020617;
+      border: none;
+    }
+    .btn-toggle.active {
+      background: rgba(0, 230, 118, 0.18);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+    .btn-scene.program {
+      background: rgba(255, 61, 113, 0.25);
+      border-color: var(--pink);
+      color: #ffffff;
+    }
+
+    .score-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .score-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .score-num {
+      font-size: 22px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--cyan);
+    }
+
+    /* Scaled Live Overlay Monitor */
+    .overlay-preview-container {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle, #111c33, #060a14);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .overlay-preview-container iframe {
+      width: 1920px;
+      height: 1080px;
+      border: none;
+      transform-origin: top left;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="hub-badge">IGLOO CENTRAL HUB</span>
+      <h1>Remote Operator & Broadcast Graphics Control Plane</h1>
+    </div>
+    <div class="topbar-pills">
+      <div class="pill">
+        <span id="dotSignaling" class="dot"></span>
+        <span id="lblSignaling">P2P Mesh: Connecting</span>
+      </div>
+      <div class="pill">
+        <span id="dotObs" class="dot"></span>
+        <span id="lblObs">OBS-WS: Disconnected</span>
+      </div>
+      <div class="pill">
+        <span class="dot ok"></span>
+        <span id="lblRevision">Replicant Rev #1 (system)</span>
+      </div>
+      <a href="/bundles/igloo-central-hub/dashboard/observer-sender.html" target="_blank" style="color: var(--cyan); font-size: 12px; font-weight: 700; text-decoration: none;">+ Open Observer Sender ↗</a>
+      <a href="/bundles/igloo-central-hub/graphics/master-overlay.html" target="_blank" style="color: var(--emerald); font-size: 12px; font-weight: 700; text-decoration: none;">+ Open 1080p Overlay ↗</a>
+    </div>
+  </div>
+
+  <div class="workspace-grid">
+    <!-- COLUMN 1: P2P Crew Mesh Grid (360p30 Preview) & Live Overlay Monitor -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>1. Crew P2P Mesh Grid (650 Kbps Preview Track)</span>
+        <span style="font-size: 10px; color: var(--emerald);">Zero VPS Video</span>
+      </div>
+
+      <div class="mesh-grid" id="meshGrid">
+        <div class="mesh-cell" data-slot="obs-1">
+          <video id="vid-obs-1" autoplay muted playsinline></video>
+          <div class="mesh-cell-header">
+            <span class="cell-tag">SLOT: obs-1</span>
+            <span class="cell-tag" id="stat-obs-1">OFFLINE</span>
+          </div>
+          <div class="mesh-placeholder" id="ph-obs-1">Observer 1 (obs-1)<br/>Waiting for P2P stream...</div>
+        </div>
+
+        <div class="mesh-cell" data-slot="obs-2">
+          <video id="vid-obs-2" autoplay muted playsinline></video>
+          <div class="mesh-cell-header">
+            <span class="cell-tag">SLOT: obs-2</span>
+            <span class="cell-tag" id="stat-obs-2">OFFLINE</span>
+          </div>
+          <div class="mesh-placeholder" id="ph-obs-2">Observer 2 (obs-2)<br/>Waiting for P2P stream...</div>
+        </div>
+
+        <div class="mesh-cell" data-slot="obs-3">
+          <video id="vid-obs-3" autoplay muted playsinline></video>
+          <div class="mesh-cell-header">
+            <span class="cell-tag">SLOT: obs-3</span>
+            <span class="cell-tag" id="stat-obs-3">OFFLINE</span>
+          </div>
+          <div class="mesh-placeholder" id="ph-obs-3">Observer 3 (obs-3)<br/>Waiting for P2P stream...</div>
+        </div>
+
+        <div class="mesh-cell" data-slot="obs-4">
+          <video id="vid-obs-4" autoplay muted playsinline></video>
+          <div class="mesh-cell-header">
+            <span class="cell-tag">SLOT: obs-4</span>
+            <span class="cell-tag" id="stat-obs-4">OFFLINE</span>
+          </div>
+          <div class="mesh-placeholder" id="ph-obs-4">Observer 4 (obs-4)<br/>Waiting for P2P stream...</div>
+        </div>
+      </div>
+
+      <div class="panel-header" style="margin-top: 6px;">
+        <span>Live Broadcast Graphics Return Monitor (1080p Scaled)</span>
+      </div>
+      <div class="overlay-preview-container" id="previewContainer">
+        <iframe id="overlayIframe" src="/bundles/igloo-central-hub/graphics/master-overlay.html"></iframe>
+      </div>
+    </div>
+
+    <!-- COLUMN 2: vMix GT-Like Graphics Controls & Core Match State -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>2. vMix GT-Style Layer Switcher & Match State</span>
+        <span style="font-size: 10px; color: var(--text-muted);">2-Way Sync Active</span>
+      </div>
+
+      <!-- Layer Visibility Toggles -->
+      <div class="row-2">
+        <button id="togScoreboard" class="btn-toggle active">Scorebug: ON</button>
+        <button id="togGameHud" class="btn-toggle active">Game Sub-HUD: ON</button>
+        <button id="togDraft" class="btn-toggle">Draft / Lineup Bar: OFF</button>
+        <button id="togTicker" class="btn-toggle active">Bottom Ticker: ON</button>
+      </div>
+
+      <!-- Event Metadata -->
+      <div class="row-3">
+        <div class="field">
+          <label>Event Title</label>
+          <input type="text" id="inpEventTitle" />
+        </div>
+        <div class="field">
+          <label>Stage / Round</label>
+          <input type="text" id="inpStageName" />
+        </div>
+        <div class="field">
+          <label>Format / Game #</label>
+          <div style="display: flex; gap: 4px;">
+            <select id="selBestOf">
+              <option value="1">BO1</option>
+              <option value="3">BO3</option>
+              <option value="5" selected>BO5</option>
+              <option value="7">BO7</option>
+            </select>
+            <input type="number" id="inpGameNum" min="1" max="7" value="1" style="width: 58px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Team A & Team B Score Cards -->
+      <div class="row-2">
+        <div class="score-card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 11px; font-weight: 800; color: var(--cyan);">TEAM A</span>
+            <input type="color" id="inpTeamAColor" value="#00e5ff" style="width: 28px; height: 22px; padding: 0; border: none;" />
+          </div>
+          <div class="row-2">
+            <input type="text" id="inpTeamATag" placeholder="TAG" />
+            <input type="text" id="inpTeamAName" placeholder="Team A Name" />
+          </div>
+          <div class="score-stepper">
+            <button id="btnTeamAMinus">-1</button>
+            <span class="score-num" id="lblScoreA">0</span>
+            <button id="btnTeamAPlus" class="btn-cyan">+1</button>
+          </div>
+        </div>
+
+        <div class="score-card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 11px; font-weight: 800; color: var(--pink);">TEAM B</span>
+            <input type="color" id="inpTeamBColor" value="#ff3d71" style="width: 28px; height: 22px; padding: 0; border: none;" />
+          </div>
+          <div class="row-2">
+            <input type="text" id="inpTeamBTag" placeholder="TAG" />
+            <input type="text" id="inpTeamBName" placeholder="Team B Name" />
+          </div>
+          <div class="score-stepper">
+            <button id="btnTeamBMinus">-1</button>
+            <span class="score-num" id="lblScoreB">0</span>
+            <button id="btnTeamBPlus" class="btn-cyan">+1</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnSaveMatchMeta" class="btn-cyan">Apply Match & Team Metadata (Syncs HTML + vMix GT)</button>
+
+      <!-- Lower Third Controller -->
+      <div class="panel-header" style="margin-top: 4px;">
+        <span>Lower Third & Stinger Transition Triggers</span>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Lower Third Headline</label>
+          <input type="text" id="inpLtHeadline" />
+        </div>
+        <div class="field">
+          <label>Lower Third Subline</label>
+          <input type="text" id="inpLtSubline" />
+        </div>
+      </div>
+      <div class="row-2">
+        <button id="btnToggleLowerThird" class="btn-toggle">Lower Third: OFF</button>
+        <button id="btnUpdateLtText">Update LT Text</button>
+      </div>
+      <div class="row-3">
+        <button id="btnStingerReplay">Trigger Replay Stinger</button>
+        <button id="btnStingerMap">Trigger Map Stinger</button>
+        <button id="btnStingerPause">Trigger Tech Pause</button>
+      </div>
+    </div>
+
+    <!-- COLUMN 3: Modular Game Profile Engine & Direct OBS-WebSocket v5 -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>3. Modular Game Profile Telemetry Engine</span>
+      </div>
+
+      <div class="field">
+        <label>Active Esports Game Profile (Hot-Swappable Schema)</label>
+        <select id="selGameProfile">
+          <option value="valorant">VALORANT / VALORANT Mobile</option>
+          <option value="codm">Call of Duty: Mobile (Hardpoint / S&D / Control)</option>
+          <option value="mlbb">Mobile Legends: Bang Bang (Draft / Gold / Lord)</option>
+          <option value="wildrift">League of Legends: Wild Rift (Baron / Elder / Draft)</option>
+        </select>
+      </div>
+
+      <div id="dynamicProfileFields" class="row-2"></div>
+      <button id="btnApplyGameProfileData" class="btn-cyan">Push Live Game Telemetry to Overlays</button>
+
+      <!-- Direct OBS-WebSocket v5 Controller -->
+      <div class="panel-header" style="margin-top: 8px;">
+        <span>4. Direct OBS-WebSocket v5 Control (Tailscale / WAN)</span>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Production PC OBS-WS URL</label>
+          <input type="text" id="inpObsUrl" value="ws://100.64.0.1:4455" placeholder="ws://100.x.y.z:4455" />
+        </div>
+        <div class="field">
+          <label>OBS-WS Password</label>
+          <input type="password" id="inpObsPassword" placeholder="Optional password" />
+        </div>
+      </div>
+      <div class="row-2">
+        <button id="btnObsConnect" class="btn-cyan">Connect to Host OBS</button>
+        <button id="btnObsTransition">Trigger Studio Cut / Transition</button>
+      </div>
+      <div id="obsSceneList" class="row-2" style="margin-top: 4px;">
+        <div style="font-size: 11px; color: var(--text-muted); grid-column: span 2;">
+          Connect to the Production PC's Tailscale IP or port-forwarded OBS-WebSocket v5 (port 4455) to switch scenes remotely.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/bundles/igloo-central-hub/client/igloo-client.bundle.js"></script>
+  <script>
+    (function () {
+      const {
+        getNodeCG,
+        IglooPeerSession,
+        IglooObsController,
+        GAME_PROFILE_REGISTRY,
+      } = window.IglooClient;
+      const nodecg = getNodeCG();
+
+      const matchRep = nodecg.Replicant("matchState");
+      const controlRep = nodecg.Replicant("controlState");
+      const gameRep = nodecg.Replicant("activeGameState");
+
+      // Scale the 1920x1080 preview iframe inside its responsive container
+      const previewContainer = document.getElementById("previewContainer");
+      const overlayIframe = document.getElementById("overlayIframe");
+      function updatePreviewScale() {
+        const w = previewContainer.clientWidth;
+        const scale = w / 1920;
+        overlayIframe.style.transform = `scale(${scale})`;
+      }
+      window.addEventListener("resize", updatePreviewScale);
+      setTimeout(updatePreviewScale, 50);
+
+      // 1. Initialize Operator P2P Mesh Grid Session (receives 650 Kbps 360p30 preview from all observers)
+      const meshSession = new IglooPeerSession({
+        roomId: "main-production",
+        role: "operator-grid",
+        slotId: "operator-hub",
+        displayName: "Operator Hub Grid",
+        receiverBufferMs: 150,
+        onConnectionStatus: (st) => {
+          document.getElementById("dotSignaling").className =
+            "dot" + (st === "connected" ? " ok" : "");
+          document.getElementById("lblSignaling").textContent =
+            `P2P Mesh: ${st.toUpperCase()}`;
+        },
+        onRemoteTrack: (peer, stream) => {
+          const vid = document.getElementById(`vid-${peer.slotId}`);
+          const ph = document.getElementById(`ph-${peer.slotId}`);
+          const stat = document.getElementById(`stat-${peer.slotId}`);
+          if (vid) {
+            vid.srcObject = stream;
+            vid.play().catch(() => {});
+          }
+          if (ph) ph.style.display = "none";
+          if (stat) stat.textContent = "LIVE P2P";
+        },
+        onPeerDisconnected: (_peerId, slotId) => {
+          if (!slotId) return;
+          const vid = document.getElementById(`vid-${slotId}`);
+          const ph = document.getElementById(`ph-${slotId}`);
+          const stat = document.getElementById(`stat-${slotId}`);
+          if (vid) vid.srcObject = null;
+          if (ph) ph.style.display = "flex";
+          if (stat) stat.textContent = "OFFLINE";
+        },
+        onTelemetry: (snap) => {
+          const stat = document.getElementById(`stat-${snap.slotId}`);
+          if (stat) {
+            const mbps = (snap.bitrateBps / 1_000_000).toFixed(1);
+            stat.textContent = `${mbps}M • ${snap.fps}fps`;
+          }
+        },
+      });
+      meshSession.start();
+
+      // 2. Bind Match & Control State Replicants
+      let currentRenderedProfileId = null;
+
+      matchRep.on("change", (match) => {
+        if (!match) return;
+        document.getElementById("inpEventTitle").value = match.eventTitle || "";
+        document.getElementById("inpStageName").value = match.stageName || "";
+        document.getElementById("selBestOf").value = String(match.bestOf || 5);
+        document.getElementById("inpGameNum").value = String(match.currentGameNumber || 1);
+
+        document.getElementById("inpTeamATag").value = match.teamA.tag || "";
+        document.getElementById("inpTeamAName").value = match.teamA.name || "";
+        document.getElementById("inpTeamAColor").value = match.teamA.primaryColor || "#00e5ff";
+        document.getElementById("lblScoreA").textContent = String(match.teamA.score ?? 0);
+
+        document.getElementById("inpTeamBTag").value = match.teamB.tag || "";
+        document.getElementById("inpTeamBName").value = match.teamB.name || "";
+        document.getElementById("inpTeamBColor").value = match.teamB.primaryColor || "#ff3d71";
+        document.getElementById("lblScoreB").textContent = String(match.teamB.score ?? 0);
+
+        document.getElementById("lblRevision").textContent =
+          `Replicant Rev #${match.revision} (${match.lastUpdatedBy})`;
+      });
+
+      controlRep.on("change", (ctrl) => {
+        if (!ctrl) return;
+        setToggleState("togScoreboard", "Scorebug", ctrl.scoreboardVisible);
+        setToggleState("togGameHud", "Game Sub-HUD", ctrl.gameHudVisible);
+        setToggleState("togDraft", "Draft / Lineup Bar", ctrl.draftOverlayVisible);
+        setToggleState("togTicker", "Bottom Ticker", ctrl.tickerVisible);
+        setToggleState("btnToggleLowerThird", "Lower Third", ctrl.lowerThird.visible);
+
+        document.getElementById("inpLtHeadline").value = ctrl.lowerThird.headline || "";
+        document.getElementById("inpLtSubline").value = ctrl.lowerThird.subline || "";
+      });
+
+      gameRep.on("change", (game) => {
+        if (!game) return;
+        document.getElementById("selGameProfile").value = game.profileId;
+        renderDynamicProfileForm(game.profileId, game.data || {});
+      });
+
+      function setToggleState(btnId, label, isOn) {
+        const btn = document.getElementById(btnId);
+        btn.classList.toggle("active", Boolean(isOn));
+        btn.textContent = `${label}: ${isOn ? "ON" : "OFF"}`;
+      }
+
+      function mutateMatchState(mutator) {
+        if (!matchRep.value) return;
+        const next = structuredClone(matchRep.value);
+        mutator(next);
+        next.revision = (next.revision || 1) + 1;
+        next.lastUpdatedBy = "dashboard";
+        next.updatedAt = Date.now();
+        matchRep.value = next;
+      }
+
+      function mutateControlState(mutator) {
+        if (!controlRep.value) return;
+        const next = structuredClone(controlRep.value);
+        mutator(next);
+        next.revision = (next.revision || 1) + 1;
+        next.lastUpdatedBy = "dashboard";
+        next.updatedAt = Date.now();
+        controlRep.value = next;
+      }
+
+      // Layer Toggles
+      document.getElementById("togScoreboard").addEventListener("click", () => {
+        mutateControlState((c) => { c.scoreboardVisible = !c.scoreboardVisible; });
+      });
+      document.getElementById("togGameHud").addEventListener("click", () => {
+        mutateControlState((c) => { c.gameHudVisible = !c.gameHudVisible; });
+      });
+      document.getElementById("togDraft").addEventListener("click", () => {
+        mutateControlState((c) => { c.draftOverlayVisible = !c.draftOverlayVisible; });
+      });
+      document.getElementById("togTicker").addEventListener("click", () => {
+        mutateControlState((c) => { c.tickerVisible = !c.tickerVisible; });
+      });
+
+      // Score Steppers
+      document.getElementById("btnTeamAPlus").addEventListener("click", () => {
+        mutateMatchState((m) => { m.teamA.score += 1; });
+      });
+      document.getElementById("btnTeamAMinus").addEventListener("click", () => {
+        mutateMatchState((m) => { m.teamA.score = Math.max(0, m.teamA.score - 1); });
+      });
+      document.getElementById("btnTeamBPlus").addEventListener("click", () => {
+        mutateMatchState((m) => { m.teamB.score += 1; });
+      });
+      document.getElementById("btnTeamBMinus").addEventListener("click", () => {
+        mutateMatchState((m) => { m.teamB.score = Math.max(0, m.teamB.score - 1); });
+      });
+
+      // Save Match Metadata
+      document.getElementById("btnSaveMatchMeta").addEventListener("click", () => {
+        mutateMatchState((m) => {
+          m.eventTitle = document.getElementById("inpEventTitle").value.trim();
+          m.stageName = document.getElementById("inpStageName").value.trim();
+          m.bestOf = Number(document.getElementById("selBestOf").value);
+          m.currentGameNumber = Number(document.getElementById("inpGameNum").value);
+          m.teamA.tag = document.getElementById("inpTeamATag").value.trim();
+          m.teamA.name = document.getElementById("inpTeamAName").value.trim();
+          m.teamA.primaryColor = document.getElementById("inpTeamAColor").value;
+          m.teamB.tag = document.getElementById("inpTeamBTag").value.trim();
+          m.teamB.name = document.getElementById("inpTeamBName").value.trim();
+          m.teamB.primaryColor = document.getElementById("inpTeamBColor").value;
+        });
+      });
+
+      // Lower Third & Stingers
+      document.getElementById("btnToggleLowerThird").addEventListener("click", () => {
+        mutateControlState((c) => {
+          c.lowerThird.headline = document.getElementById("inpLtHeadline").value.trim();
+          c.lowerThird.subline = document.getElementById("inpLtSubline").value.trim();
+          c.lowerThird.visible = !c.lowerThird.visible;
+        });
+      });
+      document.getElementById("btnUpdateLtText").addEventListener("click", () => {
+        mutateControlState((c) => {
+          c.lowerThird.headline = document.getElementById("inpLtHeadline").value.trim();
+          c.lowerThird.subline = document.getElementById("inpLtSubline").value.trim();
+        });
+      });
+
+      document.getElementById("btnStingerReplay").addEventListener("click", () => {
+        nodecg.sendMessage("triggerStinger", { style: "replay", label: "INSTANT REPLAY" });
+      });
+      document.getElementById("btnStingerMap").addEventListener("click", () => {
+        nodecg.sendMessage("triggerStinger", { style: "map-transition", label: "NEXT MAP LOADING" });
+      });
+      document.getElementById("btnStingerPause").addEventListener("click", () => {
+        nodecg.sendMessage("triggerStinger", { style: "tech-pause", label: "TECHNICAL TIMEOUT" });
+      });
+
+      // 3. Modular Game Profile Dynamic Form Builder
+      document.getElementById("selGameProfile").addEventListener("change", (e) => {
+        const profileId = e.target.value;
+        nodecg.sendMessage("switchGameProfile", { profileId });
+      });
+
+      function renderDynamicProfileForm(profileId, data) {
+        const def = GAME_PROFILE_REGISTRY[profileId];
+        if (!def) return;
+        const container = document.getElementById("dynamicProfileFields");
+
+        if (currentRenderedProfileId !== profileId) {
+          currentRenderedProfileId = profileId;
+          container.innerHTML = def.dashboardFields
+            .map((f) => {
+              const inputId = `pf-${f.key}`;
+              if (f.type === "select") {
+                const opts = (f.options || [])
+                  .map((o) => `<option value="${o}">${o}</option>`)
+                  .join("");
+                return `<div class="field"><label>${f.label}</label><select id="${inputId}" data-key="${f.key}" data-type="${f.type}">${opts}</select></div>`;
+              }
+              const htmlType = f.type === "number" ? "number" : "text";
+              const stepAttr = f.step ? `step="${f.step}"` : "";
+              return `<div class="field"><label>${f.label}</label><input type="${htmlType}" ${stepAttr} id="${inputId}" data-key="${f.key}" data-type="${f.type}" /></div>`;
+            })
+            .join("");
+        }
+
+        // Populate current field values
+        for (const f of def.dashboardFields) {
+          const el = document.getElementById(`pf-${f.key}`);
+          if (!el) continue;
+          const rawVal = data[f.key];
+          if (f.type === "csv-list") {
+            el.value = Array.isArray(rawVal) ? rawVal.join(", ") : "";
+          } else if (rawVal !== undefined) {
+            el.value = String(rawVal);
+          }
+        }
+      }
+
+      document.getElementById("btnApplyGameProfileData").addEventListener("click", () => {
+        if (!gameRep.value) return;
+        const nextGame = structuredClone(gameRep.value);
+        const def = GAME_PROFILE_REGISTRY[nextGame.profileId];
+        if (!def) return;
+
+        for (const f of def.dashboardFields) {
+          const el = document.getElementById(`pf-${f.key}`);
+          if (!el) continue;
+          if (f.type === "number") {
+            nextGame.data[f.key] = Number(el.value);
+          } else if (f.type === "csv-list") {
+            nextGame.data[f.key] = el.value
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+          } else {
+            nextGame.data[f.key] = el.value;
+          }
+        }
+        nextGame.revision = (nextGame.revision || 1) + 1;
+        nextGame.lastUpdatedBy = "dashboard";
+        nextGame.updatedAt = Date.now();
+        gameRep.value = nextGame;
+      });
+
+      // 4. Direct OBS-WebSocket v5 Controller
+      const obs = new IglooObsController();
+      obs.onStatusChange = (status, detail) => {
+        document.getElementById("dotObs").className =
+          "dot" + (status === "connected" ? " ok" : "");
+        document.getElementById("lblObs").textContent =
+          `OBS-WS: ${status.toUpperCase()}${detail ? " (" + detail + ")" : ""}`;
+      };
+      obs.onScenesUpdated = (scenes, currentProgramScene) => {
+        const box = document.getElementById("obsSceneList");
+        if (!scenes.length) {
+          box.innerHTML = `<div style="font-size:11px;color:var(--text-muted);">No scenes returned from OBS.</div>`;
+          return;
+        }
+        box.innerHTML = scenes
+          .map(
+            (s) =>
+              `<button class="btn-scene ${
+                s.sceneName === currentProgramScene ? "program" : ""
+              }" data-scene="${s.sceneName}">🎬 ${s.sceneName}</button>`
+          )
+          .join("");
+        box.querySelectorAll("button[data-scene]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            obs.setProgramScene(btn.getAttribute("data-scene"));
+          });
+        });
+      };
+
+      document.getElementById("btnObsConnect").addEventListener("click", async () => {
+        const url = document.getElementById("inpObsUrl").value.trim();
+        const pass = document.getElementById("inpObsPassword").value;
+        try {
+          await obs.connect(url, pass);
+        } catch (err) {
+          alert("OBS-WebSocket v5 connection failed: " + err.message);
+        }
+      });
+
+      document.getElementById("btnObsTransition").addEventListener("click", () => {
+        obs.triggerStudioTransition().catch((err) => alert(err.message));
+      });
+    })();
+  </script>
+</body>
+</html>

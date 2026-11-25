@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGLOO OBS 1080p60 Receiver View</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "JetBrains Mono", monospace;
+    }
+    video {
+      width: 1920px;
+      height: 1080px;
+      object-fit: cover;
+      background: transparent;
+    }
+    .hud-overlay {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      background: rgba(5, 10, 20, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      color: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.2s ease;
+    }
+    .hud-overlay.hidden {
+      opacity: 0;
+    }
+    .hud-title {
+      color: #00e5ff;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .waiting-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(241, 245, 249, 0.7);
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.6), rgba(2, 6, 23, 0.85));
+      font-size: 20px;
+      gap: 10px;
+    }
+    .waiting-banner.connected {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <video id="remoteVideo" autoplay playsinline></video>
+
+  <div id="waitingBanner" class="waiting-banner">
+    <div style="color: #00e5ff; font-weight: 800; font-size: 26px;" id="bannerSlotTitle">IGLOO PRODUCTION RECEIVER • SLOT: obs-1</div>
+    <div id="bannerSub">Waiting for direct P2P 1080p60 observer stream... (Press 'H' to toggle HUD)</div>
+  </div>
+
+  <div id="hudOverlay" class="hud-overlay">
+    <div class="hud-title" id="hudSlot">SLOT: obs-1 • BUFFER: 350ms</div>
+    <div id="hudMetrics">Bitrate: 0.00 Mbps | FPS: 0 | Res: -- | Loss: 0% | JitterBuf: -- ms</div>
+  </div>
+
+  <script src="/bundles/igloo-central-hub/client/igloo-client.bundle.js"></script>
+  <script>
+    (function () {
+      const { IglooPeerSession } = window.IglooClient;
+      const params = new URLSearchParams(window.location.search);
+      const slotId = params.get("slot") || "obs-1";
+      const roomId = params.get("room") || "main-production";
+      const bufferMs = Math.max(50, Math.min(1000, Number(params.get("bufferMs") || 350)));
+      const showHudDefault = params.get("hud") === "1";
+
+      const remoteVideo = document.getElementById("remoteVideo");
+      const waitingBanner = document.getElementById("waitingBanner");
+      const hudOverlay = document.getElementById("hudOverlay");
+      const hudSlot = document.getElementById("hudSlot");
+      const hudMetrics = document.getElementById("hudMetrics");
+
+      document.getElementById("bannerSlotTitle").textContent =
+        `IGLOO PRODUCTION RECEIVER • SLOT: ${slotId.toUpperCase()}`;
+      hudSlot.textContent = `SLOT: ${slotId} • TARGET BUFFER: ${bufferMs}ms (playoutDelayHint=${(bufferMs / 1000).toFixed(2)}s)`;
+
+      if (!showHudDefault) {
+        hudOverlay.classList.add("hidden");
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key.toLowerCase() === "h") {
+          hudOverlay.classList.toggle("hidden");
+        }
+      });
+
+      const session = new IglooPeerSession({
+        roomId,
+        role: "production-receiver",
+        slotId,
+        displayName: `OBS Receiver (${slotId})`,
+        receiverBufferMs: bufferMs,
+        onRemoteTrack: (peer, stream) => {
+          if (peer.slotId === slotId || slotId === "all") {
+            remoteVideo.srcObject = stream;
+            remoteVideo.play().catch(() => {});
+            waitingBanner.classList.add("connected");
+          }
+        },
+        onPeerDisconnected: (_peerId, leftSlot) => {
+          if (leftSlot === slotId) {
+            remoteVideo.srcObject = null;
+            waitingBanner.classList.remove("connected");
+          }
+        },
+        onTelemetry: (snap) => {
+          if (snap.slotId === slotId) {
+            const mbps = (snap.bitrateBps / 1_000_000).toFixed(2);
+            hudMetrics.textContent =
+              `Bitrate: ${mbps} Mbps | FPS: ${snap.fps} | Res: ${snap.width}x${snap.height} | Loss: ${snap.packetLossPct}% | JitterBuf: ${snap.jitterBufferMs}ms | Codec: ${snap.codec}`;
+          }
+        },
+      });
+
+      session.start();
+    })();
+  </script>
+</body>
+</html>

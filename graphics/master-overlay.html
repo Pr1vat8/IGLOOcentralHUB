@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGLOO Master Animated Broadcast Overlay (1080p60 Client-Side GT Engine)</title>
+  <style>
+    :root {
+      --team-a-color: #00e5ff;
+      --team-b-color: #ff3d71;
+      --profile-accent: #ff4655;
+      --glass-bg: rgba(8, 13, 26, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    /* 1. Top Broadcast Scorebug */
+    .scorebug-wrapper {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(0);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+      z-index: 20;
+    }
+    .scorebug-wrapper.hidden {
+      transform: translateX(-50%) translateY(-130px);
+      opacity: 0;
+    }
+    .event-ribbon {
+      background: rgba(3, 7, 18, 0.92);
+      border: 1px solid var(--glass-border);
+      border-bottom: none;
+      padding: 4px 18px;
+      border-radius: 8px 8px 0 0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .event-ribbon .profile-pill {
+      color: var(--profile-accent);
+      font-weight: 900;
+    }
+    .scorebug-main {
+      display: grid;
+      grid-template-columns: 340px 170px 340px;
+      height: 64px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      backdrop-filter: blur(12px);
+    }
+    .team-wing {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      position: relative;
+    }
+    .team-wing.team-a {
+      border-left: 6px solid var(--team-a-color);
+    }
+    .team-wing.team-b {
+      border-right: 6px solid var(--team-b-color);
+      flex-direction: row-reverse;
+    }
+    .team-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .team-wing.team-b .team-meta {
+      align-items: flex-end;
+    }
+    .team-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #94a3b8;
+    }
+    .team-name {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .series-score-box {
+      width: 52px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 900;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .team-a .series-score-box { color: var(--team-a-color); }
+    .team-b .series-score-box { color: var(--team-b-color); }
+
+    .center-clock-module {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 6, 23, 0.92);
+      border-left: 1px solid var(--glass-border);
+      border-right: 1px solid var(--glass-border);
+      padding: 4px 10px;
+    }
+    .center-primary {
+      font-size: 17px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", monospace;
+      color: #ffffff;
+    }
+    .center-secondary {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--profile-accent);
+      margin-top: 2px;
+    }
+
+    /* 2. Modular Game Profile Sub-HUD */
+    .game-subhud {
+      margin-top: 6px;
+      background: rgba(5, 10, 22, 0.88);
+      border: 1px solid var(--glass-border);
+      border-top: 2px solid var(--profile-accent);
+      border-radius: 8px;
+      padding: 6px 20px;
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .game-subhud.hidden {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+    .subhud-item span {
+      color: #94a3b8;
+      margin-right: 6px;
+      text-transform: uppercase;
+      font-size: 10px;
+    }
+
+    /* 3. Draft / Pick-Ban Bottom Bar */
+    .draft-overlay {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(0);
+      width: 1460px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-top: 3px solid var(--profile-accent);
+      border-radius: 12px;
+      padding: 14px 22px;
+      display: grid;
+      grid-template-columns: 1fr 180px 1fr;
+      gap: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+      z-index: 20;
+    }
+    .draft-overlay.hidden {
+      transform: translateX(-50%) translateY(220px);
+      opacity: 0;
+    }
+    .draft-team-slots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .draft-slot {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .draft-slot .slot-role {
+      font-size: 9px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .draft-slot .slot-pick {
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 3px;
+      color: #f8fafc;
+    }
+    .draft-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-left: 1px solid var(--glass-border);
+      border-right: 1px solid var(--glass-border);
+    }
+
+    /* 4. vMix GT-Style Lower Third */
+    .lower-third {
+      position: absolute;
+      bottom: 92px;
+      left: 76px;
+      min-width: 540px;
+      background: linear-gradient(135deg, rgba(8, 13, 26, 0.95), rgba(15, 23, 42, 0.9));
+      border-left: 6px solid #00e5ff;
+      border-top: 1px solid var(--glass-border);
+      border-right: 1px solid var(--glass-border);
+      border-bottom: 1px solid var(--glass-border);
+      border-radius: 0 10px 10px 0;
+      padding: 16px 26px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+      transform: translateX(0);
+      opacity: 1;
+      transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+      z-index: 30;
+    }
+    .lower-third.hidden {
+      transform: translateX(-680px);
+      opacity: 0;
+    }
+    .lt-headline {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+    .lt-subline {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #00e5ff;
+      margin-top: 4px;
+    }
+
+    /* 5. Bottom Broadcast Ticker */
+    .broadcast-ticker {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: rgba(3, 7, 18, 0.94);
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      padding: 0 28px;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: transform 0.4s ease;
+      z-index: 25;
+    }
+    .broadcast-ticker.hidden {
+      transform: translateY(40px);
+    }
+
+    /* 6. Client-Side WAAPI Stinger Transition */
+    .stinger-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #00e5ff 100%);
+      transform: translateX(-105%);
+      z-index: 100;
+    }
+    .stinger-title {
+      font-size: 72px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <!-- 1. Top Broadcast Scorebug -->
+  <div id="scorebugWrapper" class="scorebug-wrapper">
+    <div class="event-ribbon">
+      <span id="lblEventTitle">IGLOO INVITATIONAL CHAMPIONSHIP</span>
+      <span>•</span>
+      <span id="lblStageName">GRAND FINALS</span>
+      <span>•</span>
+      <span id="lblBestOf">BO5</span>
+      <span>•</span>
+      <span id="lblProfileTag" class="profile-pill">VAL</span>
+    </div>
+
+    <div class="scorebug-main">
+      <div class="team-wing team-a">
+        <div class="team-meta">
+          <span class="team-tag" id="lblTeamATag">ARC</span>
+          <span class="team-name" id="lblTeamAName">ARCTIC WOLVES</span>
+        </div>
+        <div class="series-score-box" id="lblTeamAScore">0</div>
+      </div>
+
+      <div class="center-clock-module">
+        <div class="center-primary" id="lblCenterPrimary">R1 • 0 - 0</div>
+        <div class="center-secondary" id="lblCenterSecondary">ASCENT</div>
+      </div>
+
+      <div class="team-wing team-b">
+        <div class="team-meta">
+          <span class="team-tag" id="lblTeamBTag">SLR</span>
+          <span class="team-name" id="lblTeamBName">SOLAR FLARE</span>
+        </div>
+        <div class="series-score-box" id="lblTeamBScore">0</div>
+      </div>
+    </div>
+
+    <!-- 2. Modular Game Profile Sub-HUD -->
+    <div id="gameSubHud" class="game-subhud"></div>
+  </div>
+
+  <!-- 3. Draft / Roster Tactical Overlay -->
+  <div id="draftOverlay" class="draft-overlay hidden">
+    <div id="draftSlotsA" class="draft-team-slots"></div>
+    <div class="draft-center">
+      <div style="font-size: 11px; color: #94a3b8; font-weight: 700; letter-spacing: 0.1em;">ACTIVE LINEUP / DRAFT</div>
+      <div id="lblDraftPhase" style="font-size: 16px; font-weight: 900; color: var(--profile-accent); margin-top: 4px;">LOCKED</div>
+    </div>
+    <div id="draftSlotsB" class="draft-team-slots"></div>
+  </div>
+
+  <!-- 4. vMix GT-Style Lower Third -->
+  <div id="lowerThird" class="lower-third hidden">
+    <div class="lt-headline" id="ltHeadline">WELCOME TO IGLOO CENTRAL HUB</div>
+    <div class="lt-subline" id="ltSubline">LIVE REMOTE PRODUCTION • ZERO-LATENCY P2P</div>
+  </div>
+
+  <!-- 5. Bottom Ticker -->
+  <div id="broadcastTicker" class="broadcast-ticker">
+    <div id="tickerLeft">CASTERS: CASTER ONE (@caster1) & CASTER TWO (@caster2)</div>
+    <div id="tickerRight" style="color: #00e5ff;">HYBRID P2P WEBRTC • NODECG + VMIX GT 2-WAY SYNC</div>
+  </div>
+
+  <!-- 6. WAAPI Stinger Layer -->
+  <div id="stingerLayer" class="stinger-layer">
+    <div class="stinger-title" id="stingerLabel">INSTANT REPLAY</div>
+  </div>
+
+  <script src="/bundles/igloo-central-hub/client/igloo-client.bundle.js"></script>
+  <script>
+    (function () {
+      const { getNodeCG, GAME_PROFILE_REGISTRY } = window.IglooClient;
+      const nodecg = getNodeCG();
+
+      const matchRep = nodecg.Replicant("matchState");
+      const controlRep = nodecg.Replicant("controlState");
+      const gameRep = nodecg.Replicant("activeGameState");
+
+      let lastStingerId = "init";
+
+      function renderAll() {
+        const match = matchRep.value;
+        const ctrl = controlRep.value;
+        const game = gameRep.value;
+        if (!match || !ctrl || !game) return;
+
+        // Apply CSS Theme Variables
+        document.documentElement.style.setProperty("--team-a-color", match.teamA.primaryColor || "#00e5ff");
+        document.documentElement.style.setProperty("--team-b-color", match.teamB.primaryColor || "#ff3d71");
+        const profileDef = GAME_PROFILE_REGISTRY[game.profileId] || GAME_PROFILE_REGISTRY.valorant;
+        document.documentElement.style.setProperty("--profile-accent", profileDef.accentColor);
+
+        // Scorebug Header
+        document.getElementById("lblEventTitle").textContent = match.eventTitle;
+        document.getElementById("lblStageName").textContent = match.stageName;
+        document.getElementById("lblBestOf").textContent = `BO${match.bestOf} • GAME ${match.currentGameNumber}`;
+        document.getElementById("lblProfileTag").textContent = profileDef.shortTag;
+
+        document.getElementById("lblTeamATag").textContent = match.teamA.tag;
+        document.getElementById("lblTeamAName").textContent = match.teamA.name;
+        document.getElementById("lblTeamAScore").textContent = String(match.teamA.score);
+
+        document.getElementById("lblTeamBTag").textContent = match.teamB.tag;
+        document.getElementById("lblTeamBName").textContent = match.teamB.name;
+        document.getElementById("lblTeamBScore").textContent = String(match.teamB.score);
+
+        // Visibility Toggles
+        document.getElementById("scorebugWrapper").classList.toggle("hidden", !ctrl.scoreboardVisible);
+        document.getElementById("gameSubHud").classList.toggle("hidden", !ctrl.gameHudVisible);
+        document.getElementById("draftOverlay").classList.toggle("hidden", !ctrl.draftOverlayVisible);
+        document.getElementById("broadcastTicker").classList.toggle("hidden", !ctrl.tickerVisible);
+
+        // Lower Third
+        const ltEl = document.getElementById("lowerThird");
+        ltEl.classList.toggle("hidden", !ctrl.lowerThird.visible);
+        ltEl.style.borderLeftColor = ctrl.lowerThird.accentColor || "#00e5ff";
+        document.getElementById("ltHeadline").textContent = ctrl.lowerThird.headline;
+        document.getElementById("ltSubline").textContent = ctrl.lowerThird.subline;
+        document.getElementById("ltSubline").style.color = ctrl.lowerThird.accentColor || "#00e5ff";
+
+        // Casters Ticker
+        if (Array.isArray(match.casters) && match.casters.length > 0) {
+          const casterStr = match.casters.map((c) => `${c.name} (${c.handle})`).join("  •  ");
+          document.getElementById("tickerLeft").textContent = `ON THE DESK: ${casterStr}`;
+        }
+
+        // Game-Specific Center Module & Sub-HUD
+        renderGameProfileHud(game.profileId, game.data || {}, match);
+
+        // Stinger WAAPI Trigger
+        if (ctrl.stinger && ctrl.stinger.triggerId && ctrl.stinger.triggerId !== lastStingerId) {
+          if (lastStingerId !== "init") {
+            playStingerAnimation(ctrl.stinger.label || "INSTANT REPLAY");
+          }
+          lastStingerId = ctrl.stinger.triggerId;
+        }
+      }
+
+      function renderGameProfileHud(profileId, d, match) {
+        const centerPrimary = document.getElementById("lblCenterPrimary");
+        const centerSecondary = document.getElementById("lblCenterSecondary");
+        const subHud = document.getElementById("gameSubHud");
+        const slotsA = document.getElementById("draftSlotsA");
+        const slotsB = document.getElementById("draftSlotsB");
+
+        let picksA = [];
+        let picksB = [];
+
+        if (profileId === "valorant") {
+          centerPrimary.textContent = `${d.teamARounds ?? 0} - ${d.teamBRounds ?? 0}`;
+          centerSecondary.textContent = `${d.mapName || "ASCENT"} • R${d.roundNumber ?? 1}`;
+          subHud.innerHTML = `
+            <div class="subhud-item"><span>SPIKE</span>${String(d.spikeState || "carried").toUpperCase()}</div>
+            <div class="subhud-item"><span>ATTACKING</span>${d.attackingTeam === "teamB" ? match.teamB.tag : match.teamA.tag}</div>
+            <div class="subhud-item"><span>${match.teamA.tag} ECON</span>${String(d.teamAEconomy || "full-buy").toUpperCase()}</div>
+            <div class="subhud-item"><span>${match.teamB.tag} ECON</span>${String(d.teamBEconomy || "full-buy").toUpperCase()}</div>
+          `;
+          picksA = d.agentPicksTeamA || [];
+          picksB = d.agentPicksTeamB || [];
+          document.getElementById("lblDraftPhase").textContent = "AGENT COMP";
+        } else if (profileId === "codm") {
+          centerPrimary.textContent = `${d.teamAPoints ?? 0} - ${d.teamBPoints ?? 0}`;
+          centerSecondary.textContent = `${String(d.gameMode || "HARDPOINT").toUpperCase()} • ${d.mapName || "SUMMIT"}`;
+          subHud.innerHTML = `
+            <div class="subhud-item"><span>HILL STATE</span>${String(d.hardpointHillStatus || "uncontested").toUpperCase()}</div>
+            <div class="subhud-item"><span>HILL TIMER</span>${d.hardpointTimerSeconds ?? 60}s</div>
+            <div class="subhud-item"><span>CONTROL LIVES</span>${match.teamA.tag}: ${d.controlTeamALives ?? 30} | ${match.teamB.tag}: ${d.controlTeamBLives ?? 30}</div>
+          `;
+          picksA = ["Op 1", "Op 2", "Op 3", "Op 4", "Op 5"];
+          picksB = ["Op 1", "Op 2", "Op 3", "Op 4", "Op 5"];
+          document.getElementById("lblDraftPhase").textContent = String(d.gameMode || "HARDPOINT").toUpperCase();
+        } else if (profileId === "mlbb") {
+          centerPrimary.textContent = `${d.teamAKills ?? 0}  •  ${d.gameTimeFormatted || "00:00"}  •  ${d.teamBKills ?? 0}`;
+          centerSecondary.textContent = `GOLD: ${d.teamAGoldK ?? 0}k vs ${d.teamBGoldK ?? 0}k`;
+          subHud.innerHTML = `
+            <div class="subhud-item"><span>TURRETS</span>${match.teamA.tag} ${d.teamATowers ?? 0} - ${d.teamBTowers ?? 0} ${match.teamB.tag}</div>
+            <div class="subhud-item"><span>TURTLE</span>${String(d.turtleStatus || "alive").toUpperCase()}</div>
+            <div class="subhud-item"><span>LORD</span>${String(d.lordStatus || "respawning").toUpperCase()}</div>
+          `;
+          picksA = d.picksTeamA || [];
+          picksB = d.picksTeamB || [];
+          document.getElementById("lblDraftPhase").textContent = `DRAFT: ${String(d.draftPhase || "LOCKED").toUpperCase()}`;
+        } else if (profileId === "wildrift") {
+          centerPrimary.textContent = `${d.teamAKills ?? 0}  •  ${d.gameTimeFormatted || "00:00"}  •  ${d.teamBKills ?? 0}`;
+          centerSecondary.textContent = `GOLD: ${d.teamAGoldK ?? 0}k vs ${d.teamBGoldK ?? 0}k`;
+          subHud.innerHTML = `
+            <div class="subhud-item"><span>BARON</span>${String(d.baronStatus || "respawning").toUpperCase()}</div>
+            <div class="subhud-item"><span>ELDER</span>${String(d.elderStatus || "respawning").toUpperCase()}</div>
+            <div class="subhud-item"><span>DRAKES</span>${(d.drakesTeamA || []).length} - ${(d.drakesTeamB || []).length}</div>
+          `;
+          picksA = d.picksTeamA || [];
+          picksB = d.picksTeamB || [];
+          document.getElementById("lblDraftPhase").textContent = "CHAMPION SELECT";
+        }
+
+        slotsA.innerHTML = [0, 1, 2, 3, 4]
+          .map(
+            (i) => `
+          <div class="draft-slot" style="border-bottom: 2px solid var(--team-a-color)">
+            <div class="slot-role">${match.teamA.tag} P${i + 1}</div>
+            <div class="slot-pick">${picksA[i] || "—"}</div>
+          </div>`
+          )
+          .join("");
+
+        slotsB.innerHTML = [0, 1, 2, 3, 4]
+          .map(
+            (i) => `
+          <div class="draft-slot" style="border-bottom: 2px solid var(--team-b-color)">
+            <div class="slot-role">${match.teamB.tag} P${i + 1}</div>
+            <div class="slot-pick">${picksB[i] || "—"}</div>
+          </div>`
+          )
+          .join("");
+      }
+
+      function playStingerAnimation(label) {
+        const layer = document.getElementById("stingerLayer");
+        document.getElementById("stingerLabel").textContent = label;
+        layer.animate(
+          [
+            { transform: "translateX(-105%)" },
+            { transform: "translateX(0%)", offset: 0.35 },
+            { transform: "translateX(0%)", offset: 0.65 },
+            { transform: "translateX(105%)" },
+          ],
+          {
+            duration: 1300,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }
+        );
+      }
+
+      matchRep.on("change", renderAll);
+      controlRep.on("change", renderAll);
+      gameRep.on("change", renderAll);
+    })();
+  </script>
+</body>
+</html>

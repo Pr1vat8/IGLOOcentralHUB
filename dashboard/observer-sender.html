@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IGLOO Observer Capture & Dual-Track WebRTC Sender</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #162038;
+      --border: #233252;
+      --cyan: #00e5ff;
+      --pink: #ff3d71;
+      --emerald: #00e676;
+      --amber: #ffab00;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--cyan), #0077ff);
+      color: #030712;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.08em;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .status-dot.online { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020409;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .preview-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      background: rgba(7, 11, 20, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      color: var(--text-main);
+      font-size: 11px;
+      font-family: "JetBrains Mono", monospace;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input:focus {
+      border-color: var(--cyan);
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #0099ff);
+      color: #020617;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-danger {
+      background: rgba(255, 61, 113, 0.18);
+      color: var(--pink);
+      border: 1px solid var(--pink);
+    }
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .metric-val {
+      font-size: 18px;
+      font-weight: 800;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--cyan);
+    }
+    .spec-badge {
+      font-size: 11px;
+      color: var(--emerald);
+      background: rgba(0, 230, 118, 0.1);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .url-box {
+      margin-top: 14px;
+      background: #060911;
+      border: 1px dashed var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--cyan);
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span class="brand-badge">OBSERVER NODE</span>
+      <h1>IGLOO Dual-Track P2P WebRTC Sender (1080p60 SRT-Tuned)</h1>
+    </div>
+    <div class="status-pill">
+      <span id="sigDot" class="status-dot"></span>
+      <span id="sigStatusText">Signaling: Disconnected</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- Left: Capture Preview & Source Selection -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>Local Capture Monitor</span>
+        <span class="spec-badge">Zero VPS Video Relay • Direct P2P</span>
+      </div>
+      <div class="preview-box">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="preview-overlay">
+          <span class="tag" id="slotBadge">SLOT: obs-1</span>
+          <span class="tag" id="resBadge">1920x1080 @ 60fps</span>
+          <span class="tag" id="hintBadge">HINT: motion</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="btnCaptureScreen">Capture Game / Screen (1080p60)</button>
+        <button class="btn-secondary" id="btnTestPattern">Start 1080p60 Synthetic Broadcast Feed</button>
+        <button class="btn-danger" id="btnStopCapture">Stop Feed</button>
+      </div>
+
+      <div class="url-box" id="obsBrowserUrlBox">
+        OBS Browser Source URL: loading...
+      </div>
+    </div>
+
+    <!-- Right: SRT-Like WebRTC Tuning & Live Telemetry -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>SRT-Like Stability & Dual-Track Controls</span>
+      </div>
+
+      <div class="controls-grid">
+        <div class="field">
+          <label for="slotSelect">Observer Slot ID</label>
+          <select id="slotSelect">
+            <option value="obs-1">obs-1 (Primary Observer 1)</option>
+            <option value="obs-2">obs-2 (Observer 2)</option>
+            <option value="obs-3">obs-3 (Observer 3)</option>
+            <option value="obs-4">obs-4 (Observer 4)</option>
+            <option value="map-feed">map-feed (Minimap / Tactical)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="roomInput">Production Room</label>
+          <input type="text" id="roomInput" value="main-production" />
+        </div>
+
+        <div class="field">
+          <label for="bitrateSelect">Production Track Max Bitrate</label>
+          <select id="bitrateSelect">
+            <option value="12000000">12 Mbps (1080p60 Standard)</option>
+            <option value="15000000" selected>15 Mbps (1080p60 Recommended)</option>
+            <option value="18000000">18 Mbps (1080p60 High Motion)</option>
+            <option value="20000000">20 Mbps (1080p60 Ultra Master)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="contentHintSelect">videoTrack.contentHint</label>
+          <select id="contentHintSelect">
+            <option value="motion" selected>"motion" (Fast Gameplay / 60fps Lock)</option>
+            <option value="detail">"detail" (Sharp HUD / Scoreboard / OCR)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="metric-card" style="margin-bottom: 12px;">
+        <div class="metric-label">Dual-Track Encoding Policy</div>
+        <div style="font-size: 12px; color: var(--text-main); line-height: 1.5;">
+          • <strong>To Production OBS:</strong> 1080p60 @ <span id="lblProdBitrate">15.0 Mbps</span> (<code>degradationPreference: "maintain-resolution"</code>)<br/>
+          • <strong>To Operator Mesh Grid:</strong> 360p30 @ <code>650 Kbps</code> (<code>scaleResolutionDownBy: 3.0</code>)
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top: 14px;">
+        <span>Real-Time Outbound P2P Telemetry</span>
+      </div>
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-label">Outbound Bitrate</div>
+          <div class="metric-val" id="valBitrate">0.00 Mbps</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Framerate / Resolution</div>
+          <div class="metric-val" id="valFpsRes">0 fps • --</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Packet Loss / RTT</div>
+          <div class="metric-val" id="valLossRtt">0.00% • 0 ms</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Active Codec</div>
+          <div class="metric-val" id="valCodec">H.264 / VP9</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/bundles/igloo-central-hub/client/igloo-client.bundle.js"></script>
+  <script>
+    (function () {
+      const { IglooPeerSession } = window.IglooClient;
+      const localVideo = document.getElementById("localVideo");
+      const slotSelect = document.getElementById("slotSelect");
+      const roomInput = document.getElementById("roomInput");
+      const bitrateSelect = document.getElementById("bitrateSelect");
+      const contentHintSelect = document.getElementById("contentHintSelect");
+      const sigDot = document.getElementById("sigDot");
+      const sigStatusText = document.getElementById("sigStatusText");
+      const obsBrowserUrlBox = document.getElementById("obsBrowserUrlBox");
+
+      let currentStream = null;
+      let syntheticAnimId = null;
+      let session = null;
+
+      function updateReceiverUrlPreview() {
+        const slot = slotSelect.value;
+        const room = roomInput.value.trim() || "main-production";
+        const url = `${window.location.origin}/bundles/igloo-central-hub/graphics/obs-receiver.html?slot=${encodeURIComponent(slot)}&room=${encodeURIComponent(room)}&bufferMs=350`;
+        obsBrowserUrlBox.textContent = `OBS Browser Source URL (Production PC): ${url}`;
+        document.getElementById("slotBadge").textContent = `SLOT: ${slot}`;
+      }
+
+      function initSignalingSession() {
+        if (session) session.stop();
+        const slotId = slotSelect.value;
+        const roomId = roomInput.value.trim() || "main-production";
+        const maxBitrate = Number(bitrateSelect.value);
+        const contentHint = contentHintSelect.value;
+
+        session = new IglooPeerSession({
+          roomId,
+          role: "observer",
+          slotId,
+          displayName: `Observer (${slotId})`,
+          productionMaxBitrateBps: maxBitrate,
+          contentHint,
+          onConnectionStatus: (st) => {
+            sigDot.className = "status-dot" + (st === "connected" ? " online" : "");
+            sigStatusText.textContent = `Signaling: ${st.toUpperCase()}`;
+          },
+          onTelemetry: (snap) => {
+            const mbps = (snap.bitrateBps / 1_000_000).toFixed(2);
+            document.getElementById("valBitrate").textContent = `${mbps} Mbps`;
+            document.getElementById("valFpsRes").textContent = `${snap.fps} fps • ${snap.width || 1920}x${snap.height || 1080}`;
+            document.getElementById("valLossRtt").textContent = `${snap.packetLossPct}% • ${snap.rttMs} ms`;
+            document.getElementById("valCodec").textContent = snap.codec.replace("video/", "");
+          },
+        });
+        session.start(currentStream);
+        updateReceiverUrlPreview();
+      }
+
+      async function startScreenCapture() {
+        stopCurrentCapture();
+        try {
+          const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: {
+              width: { ideal: 1920, max: 1920 },
+              height: { ideal: 1080, max: 1080 },
+              frameRate: { ideal: 60, max: 60 },
+            },
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          });
+          currentStream = stream;
+          localVideo.srcObject = stream;
+          session.setLocalStream(stream);
+        } catch (err) {
+          alert("Screen capture cancelled or requires HTTPS/localhost: " + err.message);
+        }
+      }
+
+      function startSyntheticTestFeed() {
+        stopCurrentCapture();
+        const canvas = document.createElement("canvas");
+        canvas.width = 1920;
+        canvas.height = 1080;
+        const ctx = canvas.getContext("2d");
+        let frame = 0;
+
+        function drawFrame() {
+          frame++;
+          ctx.fillStyle = "#080e1a";
+          ctx.fillRect(0, 0, 1920, 1080);
+
+          // Animated broadcast radar grid
+          ctx.strokeStyle = "rgba(0, 229, 255, 0.15)";
+          ctx.lineWidth = 2;
+          const offset = (frame * 4) % 120;
+          for (let x = offset; x < 1920; x += 120) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, 1080);
+            ctx.stroke();
+          }
+
+          // Bouncing high-motion target bar
+          const barX = Math.abs(((frame * 12) % 3200) - 1600);
+          const grad = ctx.createLinearGradient(barX, 0, barX + 320, 0);
+          grad.addColorStop(0, "#00e5ff");
+          grad.addColorStop(1, "#ff3d71");
+          ctx.fillStyle = grad;
+          ctx.fillRect(barX, 460, 320, 160);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 54px sans-serif";
+          ctx.fillText(`IGLOO 1080p60 OBSERVER FEED • ${slotSelect.value.toUpperCase()}`, 120, 220);
+          ctx.font = "36px monospace";
+          ctx.fillStyle = "#00e5ff";
+          ctx.fillText(
+            `SRT-TUNED WEBRTC • ${Number(bitrateSelect.value) / 1e6} Mbps • HINT: ${contentHintSelect.value.toUpperCase()} • FRAME #${frame}`,
+            120,
+            290
+          );
+
+          syntheticAnimId = requestAnimationFrame(drawFrame);
+        }
+        drawFrame();
+
+        const stream = canvas.captureStream(60);
+        currentStream = stream;
+        localVideo.srcObject = stream;
+        session.setLocalStream(stream);
+      }
+
+      function stopCurrentCapture() {
+        if (syntheticAnimId) {
+          cancelAnimationFrame(syntheticAnimId);
+          syntheticAnimId = null;
+        }
+        if (currentStream) {
+          currentStream.getTracks().forEach((t) => t.stop());
+          currentStream = null;
+        }
+        localVideo.srcObject = null;
+      }
+
+      document.getElementById("btnCaptureScreen").addEventListener("click", startScreenCapture);
+      document.getElementById("btnTestPattern").addEventListener("click", startSyntheticTestFeed);
+      document.getElementById("btnStopCapture").addEventListener("click", stopCurrentCapture);
+
+      slotSelect.addEventListener("change", initSignalingSession);
+      roomInput.addEventListener("change", initSignalingSession);
+
+      bitrateSelect.addEventListener("change", () => {
+        const bps = Number(bitrateSelect.value);
+        document.getElementById("lblProdBitrate").textContent = `${(bps / 1e6).toFixed(1)} Mbps`;
+        if (session) {
+          session.updateSenderEncodingConfig({ productionMaxBitrateBps: bps });
+        }
+      });
+
+      contentHintSelect.addEventListener("change", () => {
+        const hint = contentHintSelect.value;
+        document.getElementById("hintBadge").textContent = `HINT: ${hint}`;
+        if (session) {
+          session.updateSenderEncodingConfig({ contentHint: hint });
+        }
+      });
+
+      initSignalingSession();
+    })();
+  </script>
+</body>
+</html>
